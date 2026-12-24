@@ -251,20 +251,43 @@ func docsCommand(stdout io.Writer) error {
 	return nil
 }
 
-// updateCommand runs the console's install script, which verifies the
-// download's checksum, and installs over the running binary.
-func updateCommand(ctx context.Context, stdout, stderr io.Writer) error {
-	if runtime.GOOS == "windows" {
-		return errors.New("download the new adera.exe from your console's CLI page")
+// releasesURL holds the release assets (binaries, SHA256SUMS, installers) of the latest release.
+const releasesURL = "https://github.com/MATII-Technologies/matii-sc/releases/latest/download"
+
+// installerFor names the installer script for an operating system.
+func installerFor(goos string) string {
+	if goos == "windows" {
+		return "install.ps1"
 	}
-	host, err := consoleHost()
+	return "install.sh"
+}
+
+// installerURL picks where the installer comes from: an explicit mirror (ADERA_CLI_DOWNLOAD_URL), else the
+// console (it applies the organisation's mirror), else the latest GitHub release. Only https is accepted.
+func installerURL(goos, mirror string, console func() (string, error)) (string, error) {
+	name := installerFor(goos)
+	base := strings.TrimRight(mirror, "/")
+	if base == "" {
+		if host, err := console(); err == nil {
+			base = strings.TrimRight(host, "/") + "/cli"
+		} else {
+			base = releasesURL
+		}
+	}
+	if !strings.HasPrefix(base, "https://") {
+		return "", errors.New("updates are only downloaded over https")
+	}
+	return base + "/" + name, nil
+}
+
+// updateCommand downloads the installer for this OS and runs it over the running binary. The installer
+// verifies the download against SHA256SUMS; on Windows it renames the running adera.exe out of the way.
+func updateCommand(ctx context.Context, stdout, stderr io.Writer) error {
+	link, err := installerURL(runtime.GOOS, os.Getenv("ADERA_CLI_DOWNLOAD_URL"), consoleHost)
 	if err != nil {
 		return err
 	}
-	if !strings.HasPrefix(host, "https://") {
-		return errors.New("updates are only downloaded over https")
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, host+"/cli/install.sh", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, link, nil)
 	if err != nil {
 		return err
 	}
@@ -274,7 +297,7 @@ func updateCommand(ctx context.Context, stdout, stderr io.Writer) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("could not download %s/cli/install.sh (HTTP %d)", host, resp.StatusCode)
+		return fmt.Errorf("could not download %s (HTTP %d)", link, resp.StatusCode)
 	}
 	script, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
@@ -287,11 +310,33 @@ func updateCommand(ctx context.Context, stdout, stderr io.Writer) error {
 	if resolved, err := filepath.EvalSymlinks(self); err == nil {
 		self = resolved
 	}
-	cmd := exec.CommandContext(ctx, "/bin/sh", "-s")
-	cmd.Stdin = strings.NewReader(string(script))
-	cmd.Stdout, cmd.Stderr = stdout, stderr
-	cmd.Env = append(os.Environ(), "ADERA_INSTALL_DIR="+filepath.Dir(self))
-	fmt.Fprintf(stdout, "Updating %s (currently %s) from %s…\n", self, version, host)
+	env := append(os.Environ(), "ADERA_INSTALL_DIR="+filepath.Dir(self))
+	var cmd *exec.Cmd
+	if runtime.GOOS == "windows" {
+		f, err := os.CreateTemp("", "adera-install-*.ps1")
+		if err != nil {
+			return err
+		}
+		defer os.Remove(f.Name())
+		if _, err := f.Write(script); err != nil {
+			f.Close()
+			return err
+		}
+		if err := f.Close(); err != nil {
+			return err
+		}
+		shell := "powershell"
+		if _, err := exec.LookPath(shell); err != nil {
+			shell = "pwsh"
+		}
+		cmd = exec.CommandContext(ctx, shell, "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", f.Name())
+		env = append(env, "ADERA_NO_MODIFY_PATH=1") // the folder is already where adera runs from
+	} else {
+		cmd = exec.CommandContext(ctx, "/bin/sh", "-s")
+		cmd.Stdin = strings.NewReader(string(script))
+	}
+	cmd.Stdout, cmd.Stderr, cmd.Env = stdout, stderr, env
+	fmt.Fprintf(stdout, "Updating %s (currently %s) from %s\n", self, version, link)
 	return cmd.Run()
 }
 

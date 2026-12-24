@@ -23,15 +23,42 @@ All clients read secrets the same way:
 The `adera` CLI covers the whole secrets workflow: sign in, link a project,
 read, write and import secrets, and run programs with secrets injected.
 
-Install it with Go 1.26 or newer (macOS, Linux, Windows):
+### Install
+
+`adera` is a single native binary: nothing else (no Go, Node or Python) is needed.
+
+**macOS / Linux**
 
 ```bash
-go install github.com/MATII-Technologies/matii-sc/go/cmd/adera@latest
-adera version
+curl -fsSL https://github.com/MATII-Technologies/matii-sc/releases/latest/download/install.sh | sh
 ```
 
-The binary lands in `$(go env GOPATH)/bin`; add that folder to your `PATH`.
-Pin a release with `@v1.0.1`.
+**Windows** (PowerShell or Command Prompt; no administrator rights needed)
+
+```powershell
+powershell -c "irm https://github.com/MATII-Technologies/matii-sc/releases/latest/download/install.ps1 | iex"
+```
+
+Your console serves the same installers with your organisation's mirror applied:
+`curl -fsSL https://<console>/cli/install.sh | sh` and
+`powershell -c "irm https://<console>/cli/install.ps1 | iex"`.
+
+The installers pick the binary for your OS and CPU (amd64, arm64), verify it against
+`SHA256SUMS` and install it to `/usr/local/bin` (or `~/.local/bin`) on macOS/Linux and to
+`%LOCALAPPDATA%\Programs\adera` on Windows, which is added to your user `PATH`. Options:
+`ADERA_VERSION=v1.0.1` pins a release, `ADERA_INSTALL_DIR` changes the folder,
+`ADERA_CLI_DOWNLOAD_URL` points at a mirror (air-gapped sites), `ADERA_NO_MODIFY_PATH=1`
+leaves the Windows `PATH` alone.
+
+Other ways: download `adera_<os>_<arch>[.exe]` from the
+[releases page](https://github.com/MATII-Technologies/matii-sc/releases) and put it on your `PATH`;
+use the container image (`Dockerfile.cli`); or build from source with Go 1.26+
+(`go install github.com/MATII-Technologies/matii-sc/go/cmd/adera@latest`).
+
+```bash
+adera version
+adera update      # replace adera with the latest release (console mirror, else GitHub)
+```
 
 ```bash
 adera auth login --host https://secrets.example.com   # browser sign-in; or --token to paste a token
@@ -75,10 +102,10 @@ adera run --app Payments --env production --dynamic deploy -- ./deploy.sh
 
 ## Releasing
 
-Tag `go/vX.Y.Z` (for `go install` / Go modules) and `vX.Y.Z` to publish `adera_<os>_<arch>` binaries, `SHA256SUMS` and
-`install.sh` as release assets (`.github/workflows/release.yml`). Mirror them
-and set `MATII_CLI_DOWNLOAD_URL` on the console; users then run
-`curl -fsSL https://<console>/cli/install.sh | sh`, which verifies the checksum.
+Tag `go/vX.Y.Z` (for `go install` / Go modules) and `vX.Y.Z` to publish `adera_<os>_<arch>[.exe]` binaries,
+`SHA256SUMS`, `install.sh` and `install.ps1` as release assets (`.github/workflows/release.yml`). The installers fetch
+the latest release by default. Air-gapped sites mirror the assets and set `MATII_CLI_DOWNLOAD_URL` on the console, whose
+`/cli/install.sh` and `/cli/install.ps1` then download from the mirror.
 
 **Workload identity (no stored token).** Set `ADERA_SERVICE_ACCOUNT_ID` and
 either `ADERA_OIDC_TOKEN_FILE` (e.g. a Kubernetes projected token) or

@@ -183,7 +183,7 @@ Packages (when matii-pkg is installed; see adera pkg --help):
 Other:
   console [--app-only]    open the console (at this project's environment)
   docs                    open the user guides
-  update                  install the latest adera from your console
+  update                  replace adera with the latest release (console mirror or GitHub)
   completion bash|zsh|fish
   version
 
