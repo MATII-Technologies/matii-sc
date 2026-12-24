@@ -51,9 +51,8 @@ The installers pick the binary for your OS and CPU (amd64, arm64), verify it aga
 leaves the Windows `PATH` alone.
 
 Other ways: download `adera_<os>_<arch>[.exe]` from the
-[releases page](https://github.com/MATII-Technologies/matii-sc/releases) and put it on your `PATH`;
-use the container image (`Dockerfile.cli`); or build from source with Go 1.26+
-(`go install github.com/MATII-Technologies/matii-sc/go/cmd/adera@latest`).
+[releases page](https://github.com/MATII-Technologies/matii-sc/releases) and put it on your `PATH`,
+or use the container image (`Dockerfile.cli`).
 
 ```bash
 adera version
