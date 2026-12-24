@@ -48,7 +48,9 @@ The installers pick the binary for your OS and CPU (amd64, arm64), verify it aga
 `%LOCALAPPDATA%\Programs\adera` on Windows, which is added to your user `PATH`. Options:
 `ADERA_VERSION=v1.0.1` pins a release, `ADERA_INSTALL_DIR` changes the folder,
 `ADERA_CLI_DOWNLOAD_URL` points at a mirror (air-gapped sites), `ADERA_NO_MODIFY_PATH=1`
-leaves the Windows `PATH` alone.
+leaves the Windows `PATH` alone. A console serves the installers with its own address baked in:
+the files then come through its `/cli/releases/` route (same layout as GitHub releases), so users
+only see the console, and the closing hint names it (`ADERA_RELEASES_URL`, `ADERA_CONSOLE_HOST`).
 
 Other ways: download `adera_<os>_<arch>[.exe]` from the
 [releases page](https://github.com/MATII-Technologies/matii-sc/releases) and put it on your `PATH`,

@@ -8,8 +8,10 @@
 #   ADERA_VERSION           release to install, e.g. v1.0.1 (default: latest; ignored with a mirror)
 #   ADERA_INSTALL_DIR       target folder (default %LOCALAPPDATA%\Programs\adera)
 #   ADERA_NO_MODIFY_PATH    set to 1 to leave the user PATH unchanged
+#   ADERA_RELEASES_URL      releases root laid out like GitHub's (latest/download/…, download/<tag>/…)
 #
-# A console serving this script may set $AderaDefaultDownloadUrl (its mirror) in an enclosing scope.
+# A console serving this script may set, in an enclosing scope, $AderaDefaultDownloadUrl (its mirror),
+# $AderaReleasesUrl (its own /cli/releases) and $AderaConsoleHost (shown in the sign-in hint).
 & {
   $ErrorActionPreference = 'Stop'
   $ProgressPreference = 'SilentlyContinue'
@@ -17,6 +19,10 @@
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
   $releases = 'https://github.com/MATII-Technologies/matii-sc/releases'
+  if ($env:ADERA_RELEASES_URL) { $releases = $env:ADERA_RELEASES_URL }
+  elseif (Test-Path variable:AderaReleasesUrl) { $releases = $AderaReleasesUrl }
+  $releases = $releases.TrimEnd('/')
+  $console = if (Test-Path variable:AderaConsoleHost) { $AderaConsoleHost } else { 'https://<your console>' }
   $base = $env:ADERA_CLI_DOWNLOAD_URL
   if (-not $base -and (Test-Path variable:AderaDefaultDownloadUrl)) { $base = $AderaDefaultDownloadUrl }
   if (-not $base) {
@@ -28,7 +34,7 @@
       $base = "$releases/latest/download"
     }
   }
-  if ($base -notmatch '^https://') { throw 'adera install: ADERA_CLI_DOWNLOAD_URL must be https' }
+  if ($base -notmatch '^https://') { throw 'adera install: the download address must be https' }
   $base = $base.TrimEnd('/')
 
   $cpu = if ($env:PROCESSOR_ARCHITEW6432) { $env:PROCESSOR_ARCHITEW6432 } else { $env:PROCESSOR_ARCHITECTURE }
@@ -42,10 +48,10 @@
   $tmp = Join-Path ([IO.Path]::GetTempPath()) ("adera-install-" + [Guid]::NewGuid().ToString('N'))
   New-Item -ItemType Directory -Path $tmp | Out-Null
   try {
-    Write-Host "Downloading $name from $base"
+    Write-Host "Downloading adera for Windows ($arch)"
     foreach ($file in @($name, 'SHA256SUMS')) {
       try { Invoke-WebRequest -UseBasicParsing -Uri "$base/$file" -OutFile (Join-Path $tmp $file) }
-      catch { throw "adera install: download failed: $base/$file ($($_.Exception.Message))" }
+      catch { throw "adera install: download failed ($file): $($_.Exception.Message)" }
     }
 
     $expected = $null
@@ -84,5 +90,5 @@
       Write-Host "Added $dir to your user PATH. Open a new terminal to use adera there."
     }
   }
-  Write-Host 'Run: adera auth login --host https://<your console>'
+  Write-Host "Next: adera auth login --host $console"
 }

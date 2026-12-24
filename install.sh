@@ -10,9 +10,14 @@
 #   ADERA_CLI_DOWNLOAD_URL  https mirror holding adera_<os>_<arch> and SHA256SUMS (default: GitHub releases)
 #   ADERA_VERSION           release to install, e.g. v1.0.1 (default: latest; ignored with a mirror)
 #   ADERA_INSTALL_DIR       target folder (default /usr/local/bin if writable, else ~/.local/bin)
+#   ADERA_RELEASES_URL      releases root laid out like GitHub's (latest/download/…, download/<tag>/…);
+#                           a console sets it to its own /cli/releases so downloads come from the console
+#   ADERA_CONSOLE_HOST      console address shown in the sign-in hint (set by a console)
 set -eu
 
-releases="https://github.com/MATII-Technologies/matii-sc/releases"
+releases="${ADERA_RELEASES_URL:-https://github.com/MATII-Technologies/matii-sc/releases}"
+releases="${releases%/}"
+console="${ADERA_CONSOLE_HOST:-}"
 base="${ADERA_CLI_DOWNLOAD_URL:-}"
 if [ -z "$base" ]; then
   if [ -n "${ADERA_VERSION:-}" ]; then
@@ -22,16 +27,16 @@ if [ -z "$base" ]; then
     base="$releases/latest/download"
   fi
 fi
-case "$base" in https://*) ;; *) echo "adera install: ADERA_CLI_DOWNLOAD_URL must be https" >&2; exit 1 ;; esac
+case "$base" in https://*) ;; *) echo "adera install: the download address must be https" >&2; exit 1 ;; esac
 base="${base%/}"
 
 case "$(uname -s)" in
   Linux) os=linux ;;
   Darwin) os=darwin ;;
   MINGW* | MSYS* | CYGWIN*)
-    echo "adera install: on Windows run: powershell -c \"irm ${base}/install.ps1 | iex\"" >&2
+    echo "adera install: on Windows run: powershell -c \"irm ${console:-$base}${console:+/cli}/install.ps1 | iex\"" >&2
     exit 1 ;;
-  *) echo "adera install: unsupported OS $(uname -s); download the binary manually from $base" >&2; exit 1 ;;
+  *) echo "adera install: unsupported OS $(uname -s)" >&2; exit 1 ;;
 esac
 case "$(uname -m)" in
   x86_64 | amd64) arch=amd64 ;;
@@ -55,9 +60,9 @@ else echo "adera install: need sha256sum or shasum to verify the download" >&2; 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 name="adera_${os}_${arch}"
-echo "Downloading $name from $base"
-fetch "$tmp/$name" "$base/$name" || { echo "adera install: download failed: $base/$name" >&2; exit 1; }
-fetch "$tmp/SHA256SUMS" "$base/SHA256SUMS" || { echo "adera install: download failed: $base/SHA256SUMS" >&2; exit 1; }
+echo "Downloading adera for $os/$arch"
+fetch "$tmp/$name" "$base/$name" || { echo "adera install: download failed ($name)" >&2; exit 1; }
+fetch "$tmp/SHA256SUMS" "$base/SHA256SUMS" || { echo "adera install: download failed (SHA256SUMS)" >&2; exit 1; }
 expected="$(grep " $name\$" "$tmp/SHA256SUMS" | cut -d' ' -f1)"
 actual="$(cd "$tmp" && $sha "$name" | cut -d' ' -f1)"
 [ -n "$expected" ] && [ "$expected" = "$actual" ] || { echo "adera install: checksum mismatch for $name" >&2; exit 1; }
@@ -73,7 +78,7 @@ chmod 0755 "$dir/.adera.new"
 mv -f "$dir/.adera.new" "$dir/adera"
 echo "Installed $("$dir/adera" version) to $dir/adera"
 case ":$PATH:" in
-  *":$dir:"*) echo "Run: adera auth login --host https://<your console>" ;;
+  *":$dir:"*) echo "Next: adera auth login --host ${console:-https://<your console>}" ;;
   *)
     case "${SHELL:-}" in
       */zsh) rc="$HOME/.zshrc" ;;
